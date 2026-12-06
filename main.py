@@ -6,6 +6,8 @@
     python main.py features
     python main.py features --generators csprng lcg --lengths 1024 --groups monobit entropy
     python main.py analyze
+    python main.py train
+    python main.py train --generators lcg_shift8 --lengths 1024
 """
 
 import argparse
@@ -14,6 +16,7 @@ from src.analysis.report import analyze_features
 from src.dataset.generate import generate_datasets
 from src.features.compute import compute_features
 from src.features.extract import FEATURE_GROUPS
+from src.models.mlp import run_mlp
 from src.prng.secure.csprng import CSPRNGGenerator
 from src.prng.weak.time_seeded_lcg import TimeSeededLCGGenerator
 
@@ -60,6 +63,12 @@ def parse_args() -> argparse.Namespace:
     analyze.add_argument("--distribution-lengths", type=int, nargs="+", default=[256, 4096],
                          help="lengths for which feature histograms are drawn")
 
+    train = commands.add_parser("train", help="train an MLP distinguisher (weak LCG vs CSPRNG) and compare with monobit")
+    train.add_argument("--input", default=DEFAULT_FEATURES_OUTPUT, help="directory with extracted features")
+    train.add_argument("--output", default="reports", help="output directory for the results CSV")
+    train.add_argument("--generators", nargs="+", default=None, help="weak generators (default: all found)")
+    train.add_argument("--lengths", type=int, nargs="+", default=None, help="lengths in bits (default: all)")
+
     return parser.parse_args()
 
 
@@ -75,6 +84,8 @@ def main() -> None:
         compute_features(args.input, args.output, args.generators, args.lengths, args.groups)
     elif args.command == "analyze":
         analyze_features(args.input, args.output, args.distribution_lengths)
+    elif args.command == "train":
+        run_mlp(args.input, args.output, args.generators, args.lengths)
 
 
 if __name__ == "__main__":
