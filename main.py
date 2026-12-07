@@ -6,12 +6,15 @@
     python main.py features
     python main.py features --generators csprng lcg --lengths 1024 --groups monobit entropy
     python main.py analyze
+    python main.py plot-mlp
     python main.py train
     python main.py train --generators lcg_shift8 --lengths 1024
+    python main.py train --inputs bits --no-tuning
 """
 
 import argparse
 
+from src.analysis.mlp_plots import plot_mlp
 from src.analysis.report import analyze_features
 from src.dataset.generate import generate_datasets
 from src.features.compute import compute_features
@@ -68,6 +71,18 @@ def parse_args() -> argparse.Namespace:
     train.add_argument("--output", default="reports", help="output directory for the results CSV")
     train.add_argument("--generators", nargs="+", default=None, help="weak generators (default: all found)")
     train.add_argument("--lengths", type=int, nargs="+", default=None, help="lengths in bits (default: all)")
+    train.add_argument("--raw", default=DEFAULT_OUTPUT, help="directory with raw bit datasets (for --inputs bits)")
+    train.add_argument("--inputs", nargs="+", choices=["features", "bits"], default=None,
+                       help="MLP input: extracted features, raw bits (default: both)")
+    train.add_argument("--no-control", action="store_true", help="skip the csprng-vs-csprng negative control")
+    train.add_argument("--no-tuning", action="store_true", help="skip the hyperparameter grid (use the first setting)")
+
+    plot = commands.add_parser("plot-mlp", help="figures for the MLP results (AUC vs shift/length, ROC, confusion matrices)")
+    plot.add_argument("--results", nargs="+", default=["reports/run_bits", "reports/run_features"],
+                      help="directories with mlp_results.csv; ROC curves use predictions/ of the last one")
+    plot.add_argument("--output", default=DEFAULT_REPORT_OUTPUT, help="output directory for figures")
+    plot.add_argument("--shifts", type=int, nargs="+", default=[8, 12, 16], help="shifts shown in the per-shift panels")
+    plot.add_argument("--roc-lengths", type=int, nargs="+", default=[1024], help="lengths shown in ROC and confusion panels")
 
     return parser.parse_args()
 
@@ -84,8 +99,11 @@ def main() -> None:
         compute_features(args.input, args.output, args.generators, args.lengths, args.groups)
     elif args.command == "analyze":
         analyze_features(args.input, args.output, args.distribution_lengths)
+    elif args.command == "plot-mlp":
+        plot_mlp(args.results, args.output, args.shifts, args.roc_lengths)
     elif args.command == "train":
-        run_mlp(args.input, args.output, args.generators, args.lengths)
+        run_mlp(args.input, args.raw, args.output, args.generators, args.lengths, args.inputs,
+                control=not args.no_control, tune=not args.no_tuning)
 
 
 if __name__ == "__main__":
